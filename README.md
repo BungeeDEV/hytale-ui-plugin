@@ -20,7 +20,7 @@ components, properties, strings, and comments
 ✅ **IntelliSense/Code Completion** - Auto-completion for UI
 component types and their properties with descriptions  
 ✅ **Semicolon Validation** - Smart validation and auto-fix
-for semicolon rules (see [Semicolon Rules](SEMICOLON_QUICKREF.md))  
+for semicolon rules  
 ✅ **Color Preview** - Visual color squares in the gutter for
 hex color values  
 ✅ **Bracket Matching** - Automatic matching of `{}` and

@@ -4,8 +4,12 @@ import com.intellij.lang.annotation.AnnotationHolder;
 import com.intellij.lang.annotation.Annotator;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.openapi.util.TextRange;
+import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.PsiTreeUtil;
+import de.bungee.uifile.psi.UIElementType;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -32,7 +36,7 @@ public class UISemicolonValidator implements Annotator {
         String text = element.getText().trim();
 
         // Skip irrelevant elements
-        if (text.isEmpty() || isStructuralToken(text)) {
+        if (text.isEmpty() || element instanceof PsiComment || isStructuralToken(text)) {
             return;
         }
 
@@ -116,39 +120,18 @@ public class UISemicolonValidator implements Annotator {
      * Example: (Width: 500, Height: 320) - no semicolons inside
      */
     private boolean isInsideParentheses(PsiElement element) {
-        int parenDepth = 0;
-        PsiElement current = PsiTreeUtil.prevLeaf(element);
-        int stepsBack = 0;
-
-        while (current != null && stepsBack < 100) {
-            String text = current.getText().trim();
-
-            if (text.isEmpty()) {
-                current = PsiTreeUtil.prevLeaf(current);
-                stepsBack++;
-                continue;
+        // The parser nests every (...) in a PAREN_BLOCK and every {...} in a BLOCK, so the closest
+        // enclosing one decides. This also works for tuples of any length.
+        for (PsiElement parent = element.getParent(); parent != null && !(parent instanceof PsiFile);
+             parent = parent.getParent()) {
+            IElementType type = parent.getNode() != null ? parent.getNode().getElementType() : null;
+            if (type == UIElementType.PAREN_BLOCK) {
+                return true;
             }
-
-            if (text.equals(")")) {
-                parenDepth++;
-            } else if (text.equals("(")) {
-                parenDepth--;
-                if (parenDepth < 0) {
-                    // We're inside parentheses
-                    return true;
-                }
-            } else if (parenDepth == 0) {
-                // At top level - check for statement boundaries
-                if (text.equals(";") || text.equals("{") || text.equals("}")) {
-                    // Hit a statement boundary at top level
-                    return false;
-                }
+            if (type == UIElementType.BLOCK) {
+                return false;
             }
-
-            current = PsiTreeUtil.prevLeaf(current);
-            stepsBack++;
         }
-
         return false;
     }
 
@@ -186,8 +169,8 @@ public class UISemicolonValidator implements Annotator {
 
             String nextText = next.getText().trim();
 
-            // Skip whitespace
-            if (nextText.isEmpty()) {
+            // Skip whitespace and comments (a fix must not put the semicolon into a comment)
+            if (nextText.isEmpty() || next instanceof PsiComment) {
                 current = next;
                 continue;
             }
@@ -285,8 +268,8 @@ public class UISemicolonValidator implements Annotator {
 
             String nextText = next.getText().trim();
 
-            // Skip whitespace
-            if (nextText.isEmpty()) {
+            // Skip whitespace and comments (a fix must not put the semicolon into a comment)
+            if (nextText.isEmpty() || next instanceof PsiComment) {
                 current = next;
                 continue;
             }
@@ -421,7 +404,7 @@ public class UISemicolonValidator implements Annotator {
      * Skip whitespace elements backwards
      */
     private PsiElement skipWhitespaceBackward(PsiElement element) {
-        while (element != null && element.getText().trim().isEmpty()) {
+        while (element != null && (element.getText().trim().isEmpty() || element instanceof PsiComment)) {
             element = PsiTreeUtil.prevLeaf(element);
         }
         return element;
@@ -431,7 +414,7 @@ public class UISemicolonValidator implements Annotator {
      * Skip whitespace elements
      */
     private PsiElement skipWhitespace(PsiElement element) {
-        while (element != null && element.getText().trim().isEmpty()) {
+        while (element != null && (element.getText().trim().isEmpty() || element instanceof PsiComment)) {
             element = PsiTreeUtil.nextLeaf(element);
         }
         return element;

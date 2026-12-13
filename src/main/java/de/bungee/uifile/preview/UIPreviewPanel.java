@@ -278,7 +278,7 @@ public class UIPreviewPanel extends JPanel implements Disposable {
             }
             renderContent(content);
         } catch (IOException e) {
-            LOG.error("Failed to load preview for file: " + file.getPath(), e);
+            LOG.warn("Failed to load preview for file: " + file.getPath(), e);
         }
     }
 
@@ -318,7 +318,7 @@ public class UIPreviewPanel extends JPanel implements Disposable {
             renderer.repaint();
         } catch (RuntimeException e) {
             showErrorModel("Parsing Error: " + e.getMessage());
-            System.err.println("UI Preview parsing error: " + e.getMessage());
+            LOG.warn("UI preview parsing error", e);
         }
     }
 

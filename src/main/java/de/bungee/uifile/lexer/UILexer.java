@@ -5,6 +5,8 @@ import com.intellij.psi.tree.IElementType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Set;
+
 public class UILexer extends LexerBase {
     private CharSequence buffer;
     private int startOffset;
@@ -37,7 +39,7 @@ public class UILexer extends LexerBase {
     public static final UITokenType BAD_CHARACTER = new UITokenType("BAD_CHARACTER");
 
     // Known Components - vollständige Liste aus Hytale UI System
-    private static final String[] COMPONENTS = {
+    private static final Set<String> COMPONENTS = Set.copyOf(java.util.Arrays.asList(new String[] {
         // Layout Components
         "Group", "Container", "Panel", "DecoratedContainer", "SectionContainer",
         "Row", "RowHintContainer", "RowLabelContainer", "VBox", "HBox", "Wrapper",
@@ -98,10 +100,10 @@ public class UILexer extends LexerBase {
         "InputFieldStyle", "ItemGridStyle", "PatchStyle", "PopupMenuLayerStyle",
         "ScrollbarStyle", "SliderStyle", "TabNavigationStyle", "TextTooltipStyle",
         "ColorPickerStyle"
-    };
+    }));
 
     // Known Properties - vollständige Liste aus Hytale UI System
-    private static final String[] PROPERTIES = {
+    private static final Set<String> PROPERTIES = Set.copyOf(java.util.Arrays.asList(new String[] {
         // Core Layout & Positioning
         "Anchor", "LayoutMode", "Layout", "Padding", "Margin", "FlexWeight",
         "Spacing", "Direction", "Alignment", "PanelAlign",
@@ -222,7 +224,7 @@ public class UILexer extends LexerBase {
         "PanelWidth", "ReorderableListGrip",
         "NumberFieldContainerAnchor", "NumberFieldStyle",
         "ClearButtonStyle"
-    };
+    }));
 
     @Override
     public void start(@NotNull CharSequence buffer, int startOffset, int endOffset, int initialState) {
@@ -258,6 +260,8 @@ public class UILexer extends LexerBase {
     public void advance() {
         if (currentOffset >= endOffset) {
             currentTokenType = null;
+            startOffset = endOffset;
+            currentTokenEnd = endOffset;
             return;
         }
 
@@ -280,6 +284,20 @@ public class UILexer extends LexerBase {
             while (currentOffset < endOffset && buffer.charAt(currentOffset) != '\n') {
                 currentOffset++;
             }
+            currentTokenEnd = currentOffset;
+            return;
+        }
+
+        // Block comments (/* ... */), as inserted by the commenter; an unterminated one runs to the end
+        if (c == '/' && currentOffset + 1 < endOffset && buffer.charAt(currentOffset + 1) == '*') {
+            currentTokenType = COMMENT;
+            currentOffset += 2;
+            while (currentOffset < endOffset
+                   && !(buffer.charAt(currentOffset) == '*' && currentOffset + 1 < endOffset
+                        && buffer.charAt(currentOffset + 1) == '/')) {
+                currentOffset++;
+            }
+            currentOffset = Math.min(currentOffset + 2, endOffset);
             currentTokenEnd = currentOffset;
             return;
         }
@@ -402,25 +420,13 @@ public class UILexer extends LexerBase {
 
             String word = identifier.toString();
 
-            // Check if it's a component
-            for (String comp : COMPONENTS) {
-                if (comp.equals(word)) {
-                    currentTokenType = COMPONENT;
-                    currentTokenEnd = currentOffset;
-                    return;
-                }
+            if (COMPONENTS.contains(word)) {
+                currentTokenType = COMPONENT;
+            } else if (PROPERTIES.contains(word)) {
+                currentTokenType = PROPERTY;
+            } else {
+                currentTokenType = IDENTIFIER;
             }
-
-            // Check if it's a property
-            for (String prop : PROPERTIES) {
-                if (prop.equals(word)) {
-                    currentTokenType = PROPERTY;
-                    currentTokenEnd = currentOffset;
-                    return;
-                }
-            }
-
-            currentTokenType = IDENTIFIER;
             currentTokenEnd = currentOffset;
             return;
         }
