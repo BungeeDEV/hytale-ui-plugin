@@ -1,6 +1,5 @@
 ﻿plugins {
     id("java")
-    id("org.jetbrains.kotlin.jvm") version "1.9.22"
     id("org.jetbrains.intellij.platform") version "2.10.5"
 }
 
@@ -15,10 +14,6 @@ java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(21))
     }
-}
-
-kotlin {
-    jvmToolchain(21)
 }
 
 // Optimize Java compilation
@@ -44,31 +39,14 @@ repositories {
         defaultRepositories()
     }
 }
-// Exclude Kotlin stdlib to avoid conflicts with IntelliJ Platform's bundled version
-configurations.all {
-    exclude(
-        group = "org.jetbrains.kotlin",
-        module = "kotlin-stdlib"
-    )
-    exclude(
-        group = "org.jetbrains.kotlin",
-        module = "kotlin-stdlib-common"
-    )
-    exclude(
-        group = "org.jetbrains.kotlin",
-        module = "kotlin-stdlib-jdk8"
-    )
-    exclude(
-        group = "org.jetbrains.kotlin",
-        module = "kotlin-stdlib-jdk7"
-    )
-}
 dependencies {
     intellijPlatform {
         intellijIdeaCommunity("2025.1")
         bundledPlugins(listOf(/* Plugin Dependencies */))
+        testFramework(org.jetbrains.intellij.platform.gradle.TestFrameworkType.Platform)
     }
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.opentest4j:opentest4j:1.3.0")
 }
 // Configure Gradle IntelliJ Platform Plugin
 intellijPlatform {
@@ -77,7 +55,9 @@ intellijPlatform {
         version = pluginVersion
         ideaVersion {
             sinceBuild = "251"
-            untilBuild = "253.*"
+            // No upper bound: JetBrains recommends forward compatibility for 243+ and
+            // verifyPlugin checks the recommended IDE versions.
+            untilBuild = provider { null }
         }
     }
     pluginVerification {

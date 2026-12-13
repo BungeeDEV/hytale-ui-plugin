@@ -20,9 +20,11 @@ public class UIPreviewToolWindowFactory implements ToolWindowFactory, DumbAware 
         UIPreviewPanel previewPanel = new UIPreviewPanel(project);
         ContentFactory contentFactory = ContentFactory.getInstance();
         Content content = contentFactory.createContent(previewPanel, "", false);
+        // Disposing the content stops the debounce timer and removes the document listener.
+        content.setDisposer(previewPanel);
         toolWindow.getContentManager().addContent(content);
 
-        project.getMessageBus().connect().subscribe(
+        project.getMessageBus().connect(previewPanel).subscribe(
             FileEditorManagerListener.FILE_EDITOR_MANAGER,
             new FileEditorManagerListener() {
                 @Override
